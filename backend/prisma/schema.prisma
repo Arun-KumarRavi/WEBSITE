@@ -1,0 +1,190 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ROOT_ADMIN
+  SUB_ADMIN
+  STAFF
+  DELIVERY
+  CUSTOMER
+}
+
+enum OrderStatus {
+  CONFIRMED
+  IN_PRODUCTION
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum CustomizationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_CHANGE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String?   @unique
+  phone         String?   @unique
+  password      String?
+  name          String?
+  role          Role      @default(CUSTOMER)
+  googleId      String?   @unique
+  otp           String?
+  otpExpires    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  orders        Order[]
+  addresses     Address[]
+  auditLogs     AuditLog[]
+  wishlist      Wishlist[]
+  reviews       Review[]
+}
+
+model Address {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  type          String   @default("HOME") // HOME, WORK, etc.
+  name          String?
+  phone         String?
+  street        String
+  city          String
+  state         String
+  pincode       String
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  orders        Order[]
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  image       String?
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Product {
+  id              String           @id @default(uuid())
+  name            String
+  description     String
+  price           Float
+  discountPrice   Float?
+  stock           Int              @default(0)
+  categoryId      String
+  category        Category         @relation(fields: [categoryId], references: [id])
+  images          ProductImage[]
+  customizable    Boolean          @default(false)
+  customizationOptions Json?       // Field to store available customization types (Name, Photo, etc.)
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  orderItems      OrderItem[]
+  wishlist        Wishlist[]
+  reviews         Review[]
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  url       String
+  isMain    Boolean  @default(false)
+}
+
+model Order {
+  id              String      @id @default(uuid())
+  orderNumber     String      @unique
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id])
+  status          OrderStatus @default(CONFIRMED)
+  totalAmount     Float
+  discountAmount  Float       @default(0)
+  deliveryCharge  Float       @default(0)
+  finalAmount     Float
+  paymentStatus   PaymentStatus @default(PENDING)
+  paymentId       String?     @unique
+  shippingAddressId String
+  shippingAddress Address     @relation(fields: [shippingAddressId], references: [id])
+  deliveryDate    DateTime
+  deliverySlot    String
+  trackingId      String?
+  items           OrderItem[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  cancellationTimer DateTime?
+}
+
+model OrderItem {
+  id            String              @id @default(uuid())
+  orderId       String
+  order         Order               @relation(fields: [orderId], references: [id])
+  productId     String
+  product       Product             @relation(fields: [productId], references: [id])
+  quantity      Int
+  price         Float
+  customization Json?               // Actual customization data (text, image url)
+  customizationStatus CustomizationStatus @default(PENDING)
+  adminNote     String?             // For rejection reasons
+}
+
+model Coupon {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  discount    Float
+  isPercentage Boolean @default(true)
+  minOrder    Float?
+  expiryDate  DateTime
+  isActive    Boolean  @default(true)
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  details   Json?
+  timestamp DateTime @default(now())
+}
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  rating    Int      @default(5)
+  comment   String
+  images    String[] // URLs of customer-uploaded photos
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
